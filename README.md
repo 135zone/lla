@@ -1,6 +1,3 @@
-[README.md](https://github.com/user-attachments/files/36885876/README.md)
-# lla
-Llama前端
 # LocalDeck
 
 本地 LLM 部署控制台 — 一个页面同时管 **llama.cpp server** 和 **Strata**。

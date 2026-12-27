@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LocalDeck · 本地 LLM 部署控制台</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">◈</span>
+    <div>
+      <div class="brand-name">LocalDeck</div>
+      <div class="brand-sub">llama.cpp · Strata 本地部署控制台</div>
+    </div>
+  </div>
+
+  <div class="conn">
+    <div class="field grow">
+      <label>服务地址</label>
+      <input id="endpoint" spellcheck="false" placeholder="http://127.0.0.1:8080">
+    </div>
+    <div class="field">
+      <label>API Key（可选）</label>
+      <input id="apikey" type="password" spellcheck="false" placeholder="未启用">
+    </div>
+    <div class="field">
+      <label>自动刷新</label>
+      <select id="interval">
+        <option value="0">关闭</option>
+        <option value="2000">2 秒</option>
+        <option value="5000" selected>5 秒</option>
+        <option value="10000">10 秒</option>
+      </select>
+    </div>
+    <button id="btnScan" class="btn">扫描本机</button>
+    <button id="btnConnect" class="btn primary">连接</button>
+    <span id="connPill" class="pill off"><i></i><span>未连接</span></span>
+  </div>
+</header>
+
+<div id="scanBar" class="scanbar hidden"></div>
+
+<nav class="tabs" id="tabs">
+  <button data-tab="overview" class="tab active">总览</button>
+  <button data-tab="chat" class="tab">对话</button>
+  <button data-tab="models" class="tab">模型</button>
+  <button data-tab="deploy" class="tab">部署明细</button>
+  <button data-tab="raw" class="tab">原始数据</button>
+  <div class="tabs-right"><span id="lastUpdate" class="muted">—</span></div>
+</nav>
+
+<main>
+  <!-- ============================ OVERVIEW ============================ -->
+  <section id="view-overview" class="view">
+    <div id="emptyState" class="empty hidden">
+      <div class="empty-icon">◈</div>
+      <h2>还没连上本地服务</h2>
+      <p>先启动 llama.cpp 或 Strata 服务，然后点右上角 <b>扫描本机</b> 或 <b>连接</b>。</p>
+      <div class="empty-grid">
+        <div class="empty-card">
+          <h3>llama.cpp</h3>
+          <pre>llama-server -m model.gguf -c 8192 -ngl 99 --port 8080</pre>
+        </div>
+        <div class="empty-card">
+          <h3>Strata</h3>
+          <pre>strata serve --port 8080</pre>
+        </div>
+      </div>
+      <p class="muted small">默认地址 http://127.0.0.1:8080，端口不同在上方改一下即可。</p>
+    </div>
+
+    <div id="overviewBody" class="hidden">
+      <div class="stat-grid" id="statGrid"></div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><h3>运行态</h3><span class="muted small" id="runtimeHint"></span></div>
+          <div id="runtimeBody"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>硬件</h3><span class="muted small" id="hwHint"></span></div>
+          <div id="hwBody"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>槽位 / 并发</h3><span class="muted small" id="slotHint"></span></div>
+        <div id="slotBody"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>趋势</h3><span class="muted small">最近 2 分钟</span></div>
+        <div class="charts" id="charts"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><h3>最近请求</h3><span class="muted small" id="recentHint"></span></div>
+          <div id="recentBody"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>活动日志</h3><span class="muted small" id="activityHint"></span></div>
+          <div id="activityBody" class="log-list"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================== CHAT ============================== -->
+  <section id="view-chat" class="view hidden">
+    <div class="chat-wrap">
+      <aside class="chat-side">
+        <div class="card">
+          <div class="card-head"><h3>会话参数</h3></div>
+          <div class="field col">
+            <label>模型</label>
+            <select id="chatModel"></select>
+          </div>
+          <div class="field col">
+            <label>系统提示词</label>
+            <textarea id="chatSystem" rows="4" placeholder="你是一个乐于助人的助手。"></textarea>
+          </div>
+          <div class="slider-row">
+            <label>温度 <b id="tempVal">0.7</b></label>
+            <input id="chatTemp" type="range" min="0" max="2" step="0.05" value="0.7">
+          </div>
+          <div class="slider-row">
+            <label>Top P <b id="topPVal">0.95</b></label>
+            <input id="chatTopP" type="range" min="0" max="1" step="0.01" value="0.95">
+          </div>
+          <div class="field col">
+            <label>最大输出 tokens（0 = 不限制）</label>
+            <input id="chatMaxTokens" type="number" min="0" value="0">
+          </div>
+          <label class="check"><input id="chatStream" type="checkbox" checked> 流式输出</label>
+          <div class="chat-actions">
+            <button id="btnClear" class="btn">清空对话</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>本次统计</h3></div>
+          <div id="chatStats" class="kv-list"></div>
+        </div>
+      </aside>
+
+      <div class="chat-main">
+        <div id="chatLog" class="chat-log">
+          <div class="chat-empty" id="chatEmpty">发条消息试试。所有请求都走本地 <code>/v1/chat/completions</code>。</div>
+        </div>
+        <div class="composer">
+          <textarea id="chatInput" rows="2" placeholder="输入消息…  Enter 发送 · Shift+Enter 换行"></textarea>
+          <button id="btnSend" class="btn primary">发送</button>
+          <button id="btnStop" class="btn danger hidden">停止</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================= MODELS ============================= -->
+  <section id="view-models" class="view hidden">
+    <div class="card">
+      <div class="card-head"><h3>服务已加载模型 <span class="muted small">GET /v1/models</span></h3></div>
+      <div id="modelsApi"></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h3>本机模型文件 <span class="muted small">扫描 GGUF / GGML</span></h3>
+        <div class="row-gap">
+          <input id="modelDirInput" class="input-sm" placeholder="额外目录，如 D:\\models" spellcheck="false">
+          <button id="btnModelScan" class="btn sm">扫描</button>
+        </div>
+      </div>
+      <div id="modelsDisk"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>Strata 本机状态 <span class="muted small">~/.strata</span></h3></div>
+      <div id="strataLocal"></div>
+    </div>
+  </section>
+
+  <!-- ============================= DEPLOY ============================= -->
+  <section id="view-deploy" class="view hidden">
+    <div class="card">
+      <div class="card-head"><h3>相关进程与启动参数</h3><button id="btnRefreshSys" class="btn sm">刷新</button></div>
+      <div id="procBody"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>端点探测</h3><span class="muted small">当前地址下哪些接口可用</span></div>
+      <div id="endpointBody"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>主机信息</h3></div>
+      <div id="hostBody"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>磁盘</h3></div>
+      <div id="diskBody"></div>
+    </div>
+  </section>
+
+  <!-- ============================== RAW ============================== -->
+  <section id="view-raw" class="view hidden">
+    <div class="card">
+      <div class="card-head"><h3>接口原始响应</h3><button id="btnCopyRaw" class="btn sm">复制全部</button></div>
+      <div id="rawBody"></div>
+    </div>
+  </section>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>

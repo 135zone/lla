@@ -1,0 +1,14 @@
+{
+  "name": "local-deck",
+  "version": "1.0.0",
+  "private": true,
+  "description": "LocalDeck — 本地 LLM 部署控制台，支持 llama.cpp server 与 Strata",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
